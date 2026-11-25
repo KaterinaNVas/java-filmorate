@@ -9,6 +9,11 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import ru.yandex.practicum.filmorate.service.FilmService;
+import ru.yandex.practicum.filmorate.service.UserService;
+import ru.yandex.practicum.filmorate.storage.film.InMemoryFilmStorage;
+import ru.yandex.practicum.filmorate.storage.user.InMemoryUserStorage;
+
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
@@ -21,9 +26,11 @@ class EmptyRequestTest {
 
     @BeforeEach
     void setUp() {
-        films = new FilmController();
-        users = new UserController();
-        mvc = MockMvcBuilders.standaloneSetup(films, users).build();
+        InMemoryUserStorage userStorage = new InMemoryUserStorage();
+        films = new FilmController(new FilmService(new InMemoryFilmStorage(), userStorage));
+        users = new UserController(new UserService(userStorage));
+        mvc = MockMvcBuilders.standaloneSetup(films, users)
+                .setControllerAdvice(new ErrorHandler()).build();
     }
 
     @ParameterizedTest
