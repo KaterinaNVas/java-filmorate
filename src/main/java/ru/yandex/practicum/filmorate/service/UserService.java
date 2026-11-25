@@ -5,11 +5,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import ru.yandex.practicum.filmorate.exception.ConditionsNotMetException;
 import ru.yandex.practicum.filmorate.exception.ValidationException;
+import ru.yandex.practicum.filmorate.model.FriendshipStatus;
 import ru.yandex.practicum.filmorate.model.User;
 import ru.yandex.practicum.filmorate.storage.user.UserStorage;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
 
 @Slf4j
 @Service
@@ -56,8 +59,8 @@ public class UserService {
         if (id == friendId) {
             throw new ValidationException("Пользователь не может добавить себя в друзья");
         }
-        user.getFriends().add(friendId);
-        friend.getFriends().add(id);
+        user.getFriends().put(friendId, FriendshipStatus.CONFIRMED);
+        friend.getFriends().put(id, FriendshipStatus.CONFIRMED);
         log.debug("Добавлена дружба между пользователями {} и {}", id, friendId);
     }
 
@@ -70,7 +73,7 @@ public class UserService {
     }
 
     public synchronized List<User> findFriends(long id) {
-        return findById(id).getFriends().stream()
+        return confirmedFriendIds(findById(id))
                 .map(userStorage::findById)
                 .toList();
     }
@@ -78,10 +81,16 @@ public class UserService {
     public synchronized List<User> findCommonFriends(long id, long otherId) {
         User user = findById(id);
         User other = findById(otherId);
-        return user.getFriends().stream()
-                .filter(other.getFriends()::contains)
+        return confirmedFriendIds(user)
+                .filter(friendId -> other.getFriends().get(friendId) == FriendshipStatus.CONFIRMED)
                 .map(userStorage::findById)
                 .toList();
+    }
+
+    private Stream<Long> confirmedFriendIds(User user) {
+        return user.getFriends().entrySet().stream()
+                .filter(entry -> entry.getValue() == FriendshipStatus.CONFIRMED)
+                .map(Map.Entry::getKey);
     }
 
     private void validateUser(User user) {

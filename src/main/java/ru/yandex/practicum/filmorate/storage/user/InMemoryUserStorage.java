@@ -26,7 +26,7 @@ public class InMemoryUserStorage implements UserStorage {
     public synchronized User update(User user) {
         User previous = findById(user.getId());
         User stored = copy(user);
-        stored.getFriends().addAll(previous.getFriends());
+        stored.getFriends().putAll(previous.getFriends());
         users.put(stored.getId(), stored);
         return stored;
     }

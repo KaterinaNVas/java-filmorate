@@ -9,8 +9,8 @@ import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 
 import java.time.LocalDate;
-import java.util.LinkedHashSet;
-import java.util.Set;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 @Data
 public class User {
@@ -34,5 +34,5 @@ public class User {
     private LocalDate birthday;
 
     @JsonIgnore
-    private final Set<Long> friends = new LinkedHashSet<>();
+    private final Map<Long, FriendshipStatus> friends = new LinkedHashMap<>();
 }

@@ -5,6 +5,7 @@ import ru.yandex.practicum.filmorate.exception.NotFoundException;
 import ru.yandex.practicum.filmorate.model.Film;
 
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -58,6 +59,8 @@ public class InMemoryFilmStorage implements FilmStorage {
         stored.setDescription(film.getDescription());
         stored.setReleaseDate(film.getReleaseDate());
         stored.setDuration(film.getDuration());
+        stored.setGenres(new LinkedHashSet<>(film.getGenres()));
+        stored.setMpa(film.getMpa());
         return stored;
     }
 }
