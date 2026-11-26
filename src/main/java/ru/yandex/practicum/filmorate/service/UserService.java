@@ -9,7 +9,6 @@ import ru.yandex.practicum.filmorate.model.FriendshipStatus;
 import ru.yandex.practicum.filmorate.model.User;
 import ru.yandex.practicum.filmorate.storage.user.UserStorage;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -34,7 +33,6 @@ public class UserService {
     }
 
     public User create(User user) {
-        validateUser(user);
         setDefaultName(user);
         User created = userStorage.create(user);
         log.debug("Создан объект с id={}", created.getId());
@@ -46,7 +44,6 @@ public class UserService {
             throw new ConditionsNotMetException("Id должен быть указан");
         }
         findById(user.getId());
-        validateUser(user);
         setDefaultName(user);
         User updated = userStorage.update(user);
         log.debug("Обновлён объект с id={}", updated.getId());
@@ -91,33 +88,6 @@ public class UserService {
         return user.getFriends().entrySet().stream()
                 .filter(entry -> entry.getValue() == FriendshipStatus.CONFIRMED)
                 .map(Map.Entry::getKey);
-    }
-
-    private void validateUser(User user) {
-        if (user.getEmail() == null || user.getEmail().isBlank()) {
-            log.warn("Ошибка валидации пользователя: email не указан");
-            throw new ValidationException("Email должен быть указан");
-        }
-
-        if (!user.getEmail().contains("@")) {
-            log.warn("Ошибка валидации пользователя: email не содержит @");
-            throw new ValidationException("Email должен содержать @");
-        }
-
-        if (user.getLogin() == null || user.getLogin().isBlank() || user.getLogin().matches("(?s).*\\s.*")) {
-            log.warn("Ошибка валидации пользователя: логин пустой или содержит пробельные символы");
-            throw new ValidationException("Логин не может быть пустым или содержать пробельные символы");
-        }
-
-        if (user.getBirthday() == null) {
-            log.warn("Ошибка валидации пользователя: дата рождения не указана");
-            throw new ValidationException("Дата рождения должна быть указана");
-        }
-
-        if (user.getBirthday().isAfter(LocalDate.now())) {
-            log.warn("Ошибка валидации пользователя: дата рождения в будущем");
-            throw new ValidationException("Дата рождения не может быть в будущем");
-        }
     }
 
     private void setDefaultName(User user) {

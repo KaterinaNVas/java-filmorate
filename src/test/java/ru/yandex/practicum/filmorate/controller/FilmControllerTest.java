@@ -1,12 +1,16 @@
 package ru.yandex.practicum.filmorate.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import ru.yandex.practicum.filmorate.exception.ConditionsNotMetException;
 import ru.yandex.practicum.filmorate.exception.NotFoundException;
-import ru.yandex.practicum.filmorate.exception.ValidationException;
 import ru.yandex.practicum.filmorate.model.Film;
 import ru.yandex.practicum.filmorate.service.FilmService;
 import ru.yandex.practicum.filmorate.storage.film.InMemoryFilmStorage;
@@ -17,13 +21,21 @@ import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class FilmControllerTest {
+    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
     private FilmController controller;
+    private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
         controller = new FilmController(new FilmService(new InMemoryFilmStorage(), new InMemoryUserStorage()));
+        mvc = MockMvcBuilders.standaloneSetup(controller)
+                .setControllerAdvice(new ErrorHandler())
+                .build();
     }
 
     private static Film validModel() {
@@ -63,18 +75,20 @@ class FilmControllerTest {
 
     @ParameterizedTest
     @MethodSource("invalidValues")
-    void createRejectsInvalidModel(Consumer<Film> change) {
+    void createRejectsInvalidModel(Consumer<Film> change) throws Exception {
         Film film = validModel();
         change.accept(film);
 
-        assertThrows(ValidationException.class, () -> controller.create(film));
+        mvc.perform(post("/films")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(film)))
+                .andExpect(status().isBadRequest());
         assertTrue(controller.findAll().isEmpty());
-        assertNull(film.getId());
     }
 
     @ParameterizedTest
     @MethodSource("invalidValues")
-    void updateRejectsInvalidModelAndPreservesStoredData(Consumer<Film> change) {
+    void updateRejectsInvalidModelAndPreservesStoredData(Consumer<Film> change) throws Exception {
         Film original = validModel();
         controller.create(original);
 
@@ -85,7 +99,10 @@ class FilmControllerTest {
         replacement.setId(original.getId());
         change.accept(replacement);
 
-        assertThrows(ValidationException.class, () -> controller.update(replacement));
+        mvc.perform(put("/films")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(replacement)))
+                .andExpect(status().isBadRequest());
         assertEquals(snapshot, controller.findAll().iterator().next());
         assertEquals(1, controller.findAll().size());
     }
@@ -115,8 +132,13 @@ class FilmControllerTest {
     }
 
     @Test
-    void createRejectsEmptyModel() {
-        assertThrows(ValidationException.class, () -> controller.create(new Film()));
+    void createRejectsEmptyModel() throws Exception {
+        mvc.perform(post("/films")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(result -> assertInstanceOf(MethodArgumentNotValidException.class,
+                        result.getResolvedException()));
         assertTrue(controller.findAll().isEmpty());
     }
 

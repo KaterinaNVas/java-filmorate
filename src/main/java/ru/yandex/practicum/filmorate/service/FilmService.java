@@ -37,7 +37,7 @@ public class FilmService {
     }
 
     public Film create(Film film) {
-        validateFilm(film);
+        validateReleaseDate(film.getReleaseDate());
         Film created = filmStorage.create(film);
         log.debug("Создан объект с id={}", created.getId());
         return created;
@@ -48,7 +48,7 @@ public class FilmService {
             throw new ConditionsNotMetException("Id должен быть указан");
         }
         findById(film.getId());
-        validateFilm(film);
+        validateReleaseDate(film.getReleaseDate());
         Film updated = filmStorage.update(film);
         log.debug("Обновлён объект с id={}", updated.getId());
         return updated;
@@ -80,30 +80,10 @@ public class FilmService {
                 .toList();
     }
 
-    private void validateFilm(Film film) {
-        if (film.getName() == null || film.getName().isBlank()) {
-            log.warn("Ошибка валидации фильма: название не указано");
-            throw new ValidationException("Название фильма не может быть пустым");
-        }
-
-        if (film.getDescription() != null && film.getDescription().length() > 200) {
-            log.warn("Ошибка валидации фильма: описание длиннее 200 символов");
-            throw new ValidationException("Длина описания должна быть не больше 200 символов");
-        }
-
-        if (film.getReleaseDate() == null) {
-            log.warn("Ошибка валидации фильма: дата выхода не указана");
-            throw new ValidationException("Дата выхода фильма должна быть указана");
-        }
-
-        if (film.getReleaseDate().isBefore(FIRST_FILM_RELEASE_DATE)) {
+    private void validateReleaseDate(LocalDate releaseDate) {
+        if (releaseDate.isBefore(FIRST_FILM_RELEASE_DATE)) {
             log.warn("Ошибка валидации фильма: дата выхода раньше {}", FIRST_FILM_RELEASE_DATE);
             throw new ValidationException("Дата выхода фильма должна быть не раньше 28 декабря 1895 года");
-        }
-
-        if (film.getDuration() == null || film.getDuration() <= 0) {
-            log.warn("Ошибка валидации фильма: продолжительность не указана " + "или неположительна");
-            throw new ValidationException("Продолжительность фильма должна быть положительным числом");
         }
     }
 }
