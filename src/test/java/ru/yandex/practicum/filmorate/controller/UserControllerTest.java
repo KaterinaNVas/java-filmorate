@@ -1,26 +1,42 @@
 package ru.yandex.practicum.filmorate.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
-import ru.yandex.practicum.filmorate.exception.*;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import ru.yandex.practicum.filmorate.exception.ConditionsNotMetException;
+import ru.yandex.practicum.filmorate.exception.NotFoundException;
 import ru.yandex.practicum.filmorate.model.User;
+import ru.yandex.practicum.filmorate.service.UserService;
+import ru.yandex.practicum.filmorate.storage.user.InMemoryUserStorage;
 
 import java.time.LocalDate;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class UserControllerTest {
+    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
     private UserController controller;
+    private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
-        controller = new UserController();
+        controller = new UserController(new UserService(new InMemoryUserStorage()));
+        mvc = MockMvcBuilders.standaloneSetup(controller)
+                .setControllerAdvice(new ErrorHandler())
+                .build();
     }
 
     private static User validModel() {
@@ -54,17 +70,21 @@ class UserControllerTest {
 
     @ParameterizedTest
     @MethodSource("invalidValues")
-    void createRejectsInvalidModel(Consumer<User> change) {
+    void createRejectsInvalidModel(Consumer<User> change) throws Exception {
         User film = validModel();
         change.accept(film);
-        assertThrows(ValidationException.class, () -> controller.create(film));
+        mvc.perform(post("/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(film)))
+                .andExpect(status().isBadRequest())
+                .andExpect(result -> assertInstanceOf(MethodArgumentNotValidException.class,
+                        result.getResolvedException()));
         assertTrue(controller.findAll().isEmpty());
-        assertNull(film.getId());
     }
 
     @ParameterizedTest
     @MethodSource("invalidValues")
-    void updateRejectsInvalidModelAndPreservesStoredData(Consumer<User> change) {
+    void updateRejectsInvalidModelAndPreservesStoredData(Consumer<User> change) throws Exception {
         User original = validModel();
         controller.create(original);
         User snapshot = validModel();
@@ -72,7 +92,12 @@ class UserControllerTest {
         User replacement = validModel();
         replacement.setId(original.getId());
         change.accept(replacement);
-        assertThrows(ValidationException.class, () -> controller.update(replacement));
+        mvc.perform(put("/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(replacement)))
+                .andExpect(status().isBadRequest())
+                .andExpect(result -> assertInstanceOf(MethodArgumentNotValidException.class,
+                        result.getResolvedException()));
         assertEquals(snapshot, controller.findAll().iterator().next());
         assertEquals(1, controller.findAll().size());
     }
@@ -99,8 +124,13 @@ class UserControllerTest {
     }
 
     @Test
-    void createRejectsEmptyModel() {
-        assertThrows(ValidationException.class, () -> controller.create(new User()));
+    void createRejectsEmptyModel() throws Exception {
+        mvc.perform(post("/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(result -> assertInstanceOf(MethodArgumentNotValidException.class,
+                        result.getResolvedException()));
         assertTrue(controller.findAll().isEmpty());
     }
 
