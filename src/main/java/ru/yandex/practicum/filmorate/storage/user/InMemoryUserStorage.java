@@ -2,6 +2,7 @@ package ru.yandex.practicum.filmorate.storage.user;
 
 import org.springframework.stereotype.Component;
 import ru.yandex.practicum.filmorate.exception.NotFoundException;
+import ru.yandex.practicum.filmorate.model.FriendshipStatus;
 import ru.yandex.practicum.filmorate.model.User;
 
 import java.util.LinkedHashMap;
@@ -49,6 +50,7 @@ public class InMemoryUserStorage implements UserStorage {
     public synchronized void delete(long id) {
         findById(id);
         users.remove(id);
+        users.values().forEach(user -> user.getFriends().remove(id));
     }
 
     private User copy(User user) {
@@ -59,5 +61,34 @@ public class InMemoryUserStorage implements UserStorage {
         stored.setName(user.getName());
         stored.setBirthday(user.getBirthday());
         return stored;
+    }
+
+    @Override
+    public synchronized void addFriend(long id, long friendId) {
+        User user = findById(id);
+        User friend = findById(friendId);
+        if (friend.getFriends().containsKey(id)) {
+            user.getFriends().put(friendId, FriendshipStatus.CONFIRMED);
+            friend.getFriends().put(id, FriendshipStatus.CONFIRMED);
+        } else {
+            user.getFriends().put(friendId, FriendshipStatus.PENDING);
+        }
+    }
+
+    @Override
+    public synchronized void removeFriend(long id, long friendId) {
+        findById(id).getFriends().remove(friendId);
+        findById(friendId).getFriends().replace(id, FriendshipStatus.PENDING);
+    }
+
+    @Override
+    public synchronized List<User> findFriends(long id) {
+        return findById(id).getFriends().keySet().stream().map(this::findById).toList();
+    }
+
+    @Override
+    public synchronized List<User> findCommonFriends(long id, long otherId) {
+        User other = findById(otherId);
+        return findFriends(id).stream().filter(user -> other.getFriends().containsKey(user.getId())).toList();
     }
 }

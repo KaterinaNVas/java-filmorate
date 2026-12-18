@@ -4,6 +4,7 @@ import org.springframework.stereotype.Component;
 import ru.yandex.practicum.filmorate.exception.NotFoundException;
 import ru.yandex.practicum.filmorate.model.Film;
 
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -62,5 +63,25 @@ public class InMemoryFilmStorage implements FilmStorage {
         stored.setGenres(new LinkedHashSet<>(film.getGenres()));
         stored.setMpa(film.getMpa());
         return stored;
+    }
+
+    @Override
+    public synchronized void addLike(long id, long userId) {
+        findById(id).getLikes().add(userId);
+    }
+
+    @Override
+    public synchronized void removeLike(long id, long userId) {
+        findById(id).getLikes().remove(userId);
+    }
+
+    @Override
+    public synchronized List<Film> findPopular(int count) {
+        return findAll().stream()
+                .sorted(Comparator.comparingInt((Film film) -> film.getLikes().size())
+                        .reversed()
+                        .thenComparing(Film::getId))
+                .limit(count)
+                .toList();
     }
 }
