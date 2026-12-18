@@ -2,16 +2,14 @@ package ru.yandex.practicum.filmorate.service;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import ru.yandex.practicum.filmorate.exception.ConditionsNotMetException;
 import ru.yandex.practicum.filmorate.exception.ValidationException;
-import ru.yandex.practicum.filmorate.model.FriendshipStatus;
 import ru.yandex.practicum.filmorate.model.User;
 import ru.yandex.practicum.filmorate.storage.user.UserStorage;
 
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Stream;
 
 @Slf4j
 @Service
@@ -20,7 +18,7 @@ public class UserService {
     private final UserStorage userStorage;
 
     @Autowired
-    public UserService(UserStorage userStorage) {
+    public UserService(@Qualifier("userDbStorage") UserStorage userStorage) {
         this.userStorage = userStorage;
     }
 
@@ -39,7 +37,7 @@ public class UserService {
         return created;
     }
 
-    public synchronized User update(User user) {
+    public User update(User user) {
         if (user.getId() == null) {
             throw new ConditionsNotMetException("Id должен быть указан");
         }
@@ -50,44 +48,30 @@ public class UserService {
         return updated;
     }
 
-    public synchronized void addFriend(long id, long friendId) {
-        User user = findById(id);
-        User friend = findById(friendId);
+    public void addFriend(long id, long friendId) {
+        findById(id);
+        findById(friendId);
         if (id == friendId) {
             throw new ValidationException("Пользователь не может добавить себя в друзья");
         }
-        user.getFriends().put(friendId, FriendshipStatus.CONFIRMED);
-        friend.getFriends().put(id, FriendshipStatus.CONFIRMED);
-        log.debug("Добавлена дружба между пользователями {} и {}", id, friendId);
+        userStorage.addFriend(id, friendId);
     }
 
-    public synchronized void removeFriend(long id, long friendId) {
-        User user = findById(id);
-        User friend = findById(friendId);
-        user.getFriends().remove(friendId);
-        friend.getFriends().remove(id);
-        log.debug("Удалена дружба между пользователями {} и {}", id, friendId);
+    public void removeFriend(long id, long friendId) {
+        findById(id);
+        findById(friendId);
+        userStorage.removeFriend(id, friendId);
     }
 
-    public synchronized List<User> findFriends(long id) {
-        return confirmedFriendIds(findById(id))
-                .map(userStorage::findById)
-                .toList();
+    public List<User> findFriends(long id) {
+        findById(id);
+        return userStorage.findFriends(id);
     }
 
-    public synchronized List<User> findCommonFriends(long id, long otherId) {
-        User user = findById(id);
-        User other = findById(otherId);
-        return confirmedFriendIds(user)
-                .filter(friendId -> other.getFriends().get(friendId) == FriendshipStatus.CONFIRMED)
-                .map(userStorage::findById)
-                .toList();
-    }
-
-    private Stream<Long> confirmedFriendIds(User user) {
-        return user.getFriends().entrySet().stream()
-                .filter(entry -> entry.getValue() == FriendshipStatus.CONFIRMED)
-                .map(Map.Entry::getKey);
+    public List<User> findCommonFriends(long id, long otherId) {
+        findById(id);
+        findById(otherId);
+        return userStorage.findCommonFriends(id, otherId);
     }
 
     private void setDefaultName(User user) {

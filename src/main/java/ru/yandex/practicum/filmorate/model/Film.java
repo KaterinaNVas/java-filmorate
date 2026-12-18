@@ -31,7 +31,6 @@ public class Film {
     @Positive(message = "Продолжительность фильма должна быть положительным числом")
     private Integer duration;
 
-    @JsonInclude(JsonInclude.Include.NON_EMPTY)
     @JsonSetter(nulls = Nulls.AS_EMPTY, contentNulls = Nulls.FAIL)
     private Set<Genre> genres = new LinkedHashSet<>();
 
