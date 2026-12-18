@@ -77,8 +77,12 @@ public class InMemoryUserStorage implements UserStorage {
 
     @Override
     public synchronized void removeFriend(long id, long friendId) {
-        findById(id).getFriends().remove(friendId);
-        findById(friendId).getFriends().replace(id, FriendshipStatus.PENDING);
+        User user = findById(id);
+        User friend = findById(friendId);
+        user.getFriends().remove(friendId);
+        if (friend.getFriends().containsKey(id)) {
+            friend.getFriends().put(id, FriendshipStatus.PENDING);
+        }
     }
 
     @Override

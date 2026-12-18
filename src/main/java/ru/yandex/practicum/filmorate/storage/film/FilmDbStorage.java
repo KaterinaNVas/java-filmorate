@@ -119,8 +119,9 @@ public class FilmDbStorage implements FilmStorage {
                     FROM films f2 LEFT JOIN likes l ON l.film_id = f2.id
                     GROUP BY f2.id ORDER BY votes DESC, f2.id LIMIT ?
                 ) top_films ON top_films.id = f.id
+                WHERE ? > 0
                 ORDER BY top_films.votes DESC, f.id, g.id
-                """, this::readFilms, count);
+                """, this::readFilms, count, count);
     }
 
     private List<Film> readFilms(ResultSet rs) throws SQLException {

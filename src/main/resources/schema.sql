@@ -48,8 +48,30 @@ CREATE TABLE IF NOT EXISTS friendships (
 
 CREATE INDEX IF NOT EXISTS friendships_addressee_id_idx ON friendships (addressee_id);
 
-CREATE VIEW IF NOT EXISTS friendship_status AS
-SELECT a.requester_id, a.addressee_id,
-       CASE WHEN b.requester_id IS NULL THEN 'PENDING' ELSE 'CONFIRMED' END AS status
-FROM friendships a
-LEFT JOIN friendships b ON b.requester_id = a.addressee_id AND b.addressee_id = a.requester_id;
+ALTER TABLE friendships ADD COLUMN IF NOT EXISTS status VARCHAR(9) DEFAULT 'PENDING'
+    NOT NULL CHECK (status IN ('PENDING', 'CONFIRMED'));
+
+-- Объединяем встречные заявки из предыдущей версии схемы.
+UPDATE friendships a SET status = 'CONFIRMED'
+WHERE a.requester_id < a.addressee_id AND EXISTS (
+    SELECT 1 FROM friendships b
+    WHERE b.requester_id = a.addressee_id AND b.addressee_id = a.requester_id
+);
+
+DELETE FROM friendships a
+WHERE a.requester_id > a.addressee_id AND EXISTS (
+    SELECT 1 FROM friendships b
+    WHERE b.requester_id = a.addressee_id AND b.addressee_id = a.requester_id
+      AND b.status = 'CONFIRMED'
+);
+
+ALTER TABLE friendships ADD COLUMN IF NOT EXISTS pair_low BIGINT
+    GENERATED ALWAYS AS (LEAST(requester_id, addressee_id));
+ALTER TABLE friendships ADD COLUMN IF NOT EXISTS pair_high BIGINT
+    GENERATED ALWAYS AS (GREATEST(requester_id, addressee_id));
+CREATE UNIQUE INDEX IF NOT EXISTS friendship_pair_idx ON friendships (pair_low, pair_high);
+
+CREATE OR REPLACE VIEW friendship_status AS
+SELECT requester_id, addressee_id, status FROM friendships
+UNION ALL
+SELECT addressee_id, requester_id, status FROM friendships WHERE status = 'CONFIRMED';

@@ -57,7 +57,7 @@ Spring выбирает UserDbStorage и FilmDbStorage через @Qualifier. В
 
 ## Как подтвердить дружбу
 
-После PUT /users/1/friends/2 пользователь 2 виден в списке пользователя 1. Встречный PUT /users/2/friends/1 делает дружбу взаимной. DELETE /users/1/friends/2 удаляет только первую связь. Представление friendship_status вычисляет PENDING или CONFIRMED по наличию встречной записи.
+После PUT /users/1/friends/2 пользователь 2 виден в списке пользователя 1. Встречный PUT /users/2/friends/1 делает дружбу взаимной. DELETE /users/1/friends/2 удаляет только первую связь. В friendships хранится одна строка на пару. Встречная заявка меняет PENDING на CONFIRMED. Представление friendship_status показывает подтверждённую связь с обеих сторон. После удаления остаётся встречная заявка PENDING. При первом запуске старые встречные записи объединяются автоматически.
 
 ```sql
 SELECT requester_id, addressee_id, status FROM friendship_status;
